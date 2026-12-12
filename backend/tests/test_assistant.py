@@ -31,6 +31,25 @@ def test_plan_preview_execute_and_history(client):
     history = client.get("/api/v1/assistant/plans").json()["data"]
     assert {p["status"] for p in history} == {"EXECUTED", "REJECTED"}
 
+    # Regression: re-executing a finished plan must not duplicate bookings.
+    again = client.post("/api/v1/assistant/execute", json={"plan_id": plan2["plan_id"]})
+    assert again.status_code == 409 and again.json()["message"] == "ALREADY_EXECUTED"
+    assert client.post("/api/v1/assistant/reject", json={"plan_id": plan2["plan_id"]}).status_code == 409
+    booked = client.get("/api/v1/appointments", params={"date": DAY, "status": "BOOKED"}).json()["data"]
+    assert len(booked) == 2
+
+
+def test_plan_with_no_matching_bookings_returns_blocked_fallback(client):
+    # Regression: fallback action passed a str to fmt() -> AttributeError.
+    plan = client.post("/api/v1/assistant/plan", json={
+        "prompt": "Move all NobodyCorp bookings on Monday one hour later"})
+    assert plan.status_code == 201
+    actions = plan.json()["data"]["actions"]
+    assert len(actions) == 1
+    assert actions[0]["valid"] is False
+    assert "No matching bookings" in actions[0]["reason"]
+    assert actions[0]["start"].endswith("T09:00:00Z")
+
 
 def test_empty_prompt_rejected(client):
     r = client.post("/api/v1/assistant/plan", json={"prompt": "  "})

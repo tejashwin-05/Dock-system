@@ -25,6 +25,7 @@ export function AssistantPanel() {
 
   const pending = planning || executing || rejecting;
   const allBlocked = !plan || plan.actions.length === 0 || plan.actions.every((a) => !a.valid);
+  const terminal = !!plan && plan.status !== "PROPOSED"; // executed/failed/rejected: cannot run again
   const shownResults = resultsFor(plan, results);
 
   async function makePlan() {
@@ -39,7 +40,7 @@ export function AssistantPanel() {
   }
 
   async function run() {
-    if (!plan || allBlocked) return;
+    if (!plan || allBlocked || terminal) return;
     try {
       const res = await executeAssistant({ plan_id: plan.plan_id }).unwrap();
       setResults(res.results ?? []);
@@ -106,8 +107,8 @@ export function AssistantPanel() {
             </table>
           </div>
           <div className="dialog-actions">
-            <button type="button" className="btn btn-secondary" onClick={reject} disabled={pending}>Reject</button>
-            <button type="button" className="btn btn-primary" onClick={run} disabled={pending || allBlocked}>
+            <button type="button" className="btn btn-secondary" onClick={reject} disabled={pending || terminal}>Reject</button>
+            <button type="button" className="btn btn-primary" onClick={run} disabled={pending || allBlocked || terminal}>
               {executing ? "Running…" : "Confirm and run"}
             </button>
           </div>

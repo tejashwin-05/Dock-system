@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import re
 import uuid
-from datetime import timedelta
+from datetime import datetime, time, timedelta, timezone
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -134,7 +134,7 @@ def build_plan(db: Session, prompt: str) -> dict:
     if not actions:
         actions.append({
             "type": "BOOK", "carrier_id": named[0] if named else "Unknown",
-            "start": fmt(target.isoformat() + "T09:00:00Z"), "slots": 1,
+            "start": fmt(datetime.combine(target, time(9), tzinfo=timezone.utc)), "slots": 1,
             "valid": False, "reason": "No matching bookings found for that prompt.",
         })
 
@@ -172,6 +172,9 @@ def _get_log(db: Session, plan_id: str) -> AiActionLog:
 
 def execute_plan(db: Session, plan_id: str) -> dict:
     log = _get_log(db, plan_id)
+    if log.status != "PROPOSED":
+        # Re-executing would re-cancel (already cancelled) and duplicate books.
+        raise ApiError("ALREADY_EXECUTED")
     actions = log.proposed_actions or []
     ordered = [a for a in actions if a["type"] == "CANCEL"] + [a for a in actions if a["type"] != "CANCEL"]
     results = []
@@ -207,6 +210,8 @@ def execute_plan(db: Session, plan_id: str) -> dict:
 
 def reject_plan(db: Session, plan_id: str) -> dict:
     log = _get_log(db, plan_id)
+    if log.status != "PROPOSED":
+        raise ApiError("ALREADY_EXECUTED")
     log.status = "REJECTED"
     db.commit()
     db.refresh(log)

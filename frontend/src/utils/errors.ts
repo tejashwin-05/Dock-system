@@ -4,6 +4,7 @@ export const ERROR_MESSAGES: Record<string, string> = {
   CANCEL_CUTOFF_PASSED:
     "Too late to cancel: appointments can only be cancelled up to 2 hours before start.",
   ALREADY_CANCELLED: "This appointment is already cancelled.",
+  ALREADY_EXECUTED: "This plan has already been executed or rejected.",
   NOT_FOUND: "Appointment not found.",
   INVALID_SLOTS: "Slots must be 1, 2 or 3.",
   INVALID_START: "That start time is not valid.",
